@@ -24,7 +24,9 @@ src/data_module/   GEBCO/ETOPO5 and survey-grid helpers used by the pipeline (8 
 run/               training, control, evaluation, report and data-acquisition scripts (86 Python)
                    and launchers (16 shell)
 tests/             6 test modules
+scripts/            place_weights.sh: puts downloaded checkpoints where the scripts expect them
 MANIFEST.md        one row per file: purpose, line count, absolute paths, env vars, vendor needs
+WEIGHTS.md          trained checkpoints: model, endpoint, expected path, SHA-256
 ```
 
 `run/` in more detail (see `MANIFEST.md` for every file):
@@ -173,7 +175,7 @@ Nothing is configurable through one settings file. To run the code, do the follo
    `outputs/tgrs_benchmark_p0_v1/benchmark`. `run/audit_v23_global_tid.py` creates a directory under `data/` when
    imported, and `benchmark_acquire.py`, `benchmark_masks.py` and `benchmark_report.py` create their subdirectories
    under `outputs/tgrs_benchmark_p0_v1/benchmark`.
-4. **Place data and previous checkpoints where the scripts expect them.** The main fixed locations are listed below;
+4. **Place data and the released checkpoints where the scripts expect them.** The main fixed locations are listed below;
    `MANIFEST.md` gives the complete per-file list.
 
 | Location | Used for |
@@ -207,9 +209,23 @@ Nothing is configurable through one settings file. To run the code, do the follo
    `final_v231_eval.py`, by `final_v231_sr.py`, `benchmark_eval.py` and the `timing` role of `sr3_ddpm_final_eval.py`.
    `src/learning/mapzen_jit.py` needs `vendor/jit_pinned` only if a legacy JiT model is instantiated.
 
+## Trained weights
+
+The evaluated checkpoints are release assets of this repository (tag `v0.1.0`): SoftParent-CFM seeds 1127 (the final
+model), 2127, 3127 and 4127; the shared initialization checkpoint; matched regression and SR3-DDPM for three seeds;
+the mechanism controls (Direct CFM, Hard-Parent CFM, without reliability floor, without spacing embedding) for three
+seeds; and the SwinIR and reference-regression baselines trained by the authors. Every file holds the weights under
+the key `model` and is an endpoint at 67,020 updates. `WEIGHTS.md` lists sizes, SHA-256 digests and the paths the
+scripts expect; `bash scripts/place_weights.sh weights` copies a download into place.
+
+```bash
+gh release download v0.1.0 --repo CrepuscularIRIS/softparent-cfm --dir weights
+bash scripts/place_weights.sh weights
+```
+
 ## Not included
 
-- Trained weights (final model, controls, baselines) and the derived training banks.
+- Optimizer states, intermediate checkpoints and the Diff-DEM baseline weights; the derived training banks.
 - Raw and derived data, downloaded rasters, lock files and receipts under `outputs/`.
 - Third-party code: SwinIR, Diff-DEM, JiT (`vendor/jit_pinned`), LPIPS, DTFL.
 - `paper_ablation_followup.py` (its archives are used by `paper_ablation_gpu_report.py`, and two launchers wait for
