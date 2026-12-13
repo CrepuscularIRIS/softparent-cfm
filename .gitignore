@@ -1,0 +1,28 @@
+# Data, trained models and run outputs are not part of the release.
+data/
+outputs/
+runs/
+*.pt
+*.pth
+*.npz
+*.npy
+*.tif
+*.tiff
+*.nc
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+# Secrets and local configuration
+.env
+.env.*
+*.netrc
+*_token*
+*_secret*

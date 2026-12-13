@@ -1,0 +1,19 @@
+# Tool configuration only: scripts + library layout (src/data_module), not a distribution.
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests", "run"]
+extend-exclude = ["data", "outputs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-p no:cacheprovider"
+markers = [
+    "unit: pure logic on synthetic data, no network",
+    "integration: reads the real downloaded raw data on this machine",
+    "network: needs internet access",
+]
