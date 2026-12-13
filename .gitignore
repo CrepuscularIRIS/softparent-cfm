@@ -26,3 +26,8 @@ __pycache__/
 *.netrc
 *_token*
 *_secret*
+build/
+dist/
+weights/
+*.safetensors
+*.whl

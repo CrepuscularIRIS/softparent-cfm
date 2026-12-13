@@ -1,12 +1,24 @@
 # MANIFEST — SoftParent-CFM code release
 
-Revised 2026-12-13 from the authors' development repository. Every code file is a byte-identical copy (SHA-256 verified against the source); nothing was edited except one line: `run/launch_v231.sh` line 3 now `cd`s to the release root instead of an absolute path on the authors' machine. `run/derive.py` is a byte-identical copy of a first-party script from the manuscript workspace. `run/evaluate_largest_patch.py` is the one file written for this release rather than copied.
+The research workflow is based on the authors’ development repository. Version 0.2.0 adds a Python package, verified downloads, inference, historical analysis and tests. Core model files were formatted for readability. The legacy U-Net now enables CUDA autocast only for CUDA inputs. The original training endpoints are unchanged.
+
+## Installed tools and research extensions
+
+| Path | Purpose |
+|---|---|
+| `src/softparent_cfm/cli.py`, `inference.py` | CPU and CUDA demo, input validation and inference |
+| `src/softparent_cfm/weights.py`, `checkpoints.json` | Verified download, cache and artifact catalog |
+| `scripts/place_weights.sh`, `scripts/export_weights.py` | Research placement and lossless conversion |
+| `scripts/plot_demo.py` | Render the README overview from synthetic predictions |
+| [run/history](run/history/README.md) | Six more historical windows, paired inference, omission tests, interval and rate reports |
+| `run/matched_scale.py` | Matched-arm scale decomposition on GPU |
+| `tests/test_release.py`, `.github/workflows/tests.yml` | Offline package tests and CPU CI |
 
 ## How to read this table
 
 - **Lines** = `wc -l` (newline count).
 - **Requirements** lists only what is special about a file: hard-coded absolute paths (`ABSOLUTE PATH`), environment variables (`ENV`), third-party code that is not included (`VENDOR`), network access (`NETWORK`), GPU assumptions, and the third-party Python packages imported by the file (`pkgs`).
-- Not repeated per row: **all paths under `data/` and `outputs/` are relative to the current working directory**, so every `run/*.py` and `run/*.sh` must be started from the release root. The launchers do this themselves with `cd "$(dirname "$0")/.."` and export `PYTHONPATH=src:run` (`launch_v231.sh` uses an absolute path and exports only `src`).
+- Not repeated per row: **all paths under `data/` and `outputs/` are relative to the current working directory**, so every `run/*.py` and `run/*.sh` must be started from the release root. The launchers do this themselves with `cd "$(dirname "$0")/.."` and export `PYTHONPATH=src:run` (`launch_v231.sh` resolves its location and exports only `src`).
 - The `run/*.py` scripts import each other as flat top-level modules; `run/` must therefore be on `sys.path` (it is `sys.path[0]` when a script is launched with `python run/x.py` or `torchrun ... run/x.py`).
 
 ## Import-time side effects (relevant for a clean checkout)
@@ -30,17 +42,17 @@ Six earlier Mapzen/JiT-era files were scheduled for removal but are statically i
 
 | Path | Lines | Purpose | Requirements |
 |---|---:|---|---|
-| `pyproject.toml` | 19 | Tool configuration only (ruff; pytest `pythonpath = ["src"]`, markers unit/integration/network). Not an installable package: no dependencies are declared. | — |
+| `pyproject.toml` | 47 | Package metadata, inference and research dependencies, console script, Ruff and pytest. | Python 3.11+ |
 
 ## src/learning — model (6 files)
 
 | Path | Lines | Purpose | Requirements |
 |---|---:|---|---|
 | `src/learning/__init__.py` | 1 | Package marker for the model code. | — |
-| `src/learning/reliable_correctable_flow.py` | 110 | SoftParent-CFM core: observation-only anchor and source-aware scale with spacing-dependent floor (`soft_anchor`, `reliable_scale`, `condition`), 11-channel `CorrectableScaleUNet`, `training_pair`, Euler `soft_step`, cascade sampler `correctable_sample`. | Device-agnostic (bf16 autocast only when on CUDA).; pkgs: torch |
-| `src/learning/scale_progressive_flow.py` | 198 | Base network `ScaleTerrainUNet` (residual U-Net with time + log-spacing embedding), dyadic level helpers (`masked_level`, `dyadic_levels`), hard-parent projection operators (`project_parent`, `tangent`, `project_area`) and the earlier hard-parent cascade sampler `progressive_sample`. | pkgs: torch |
-| `src/learning/gebco_unet_flow.py` | 98 | Residual U-Net `TerrainUNet` with bottleneck attention, input preparation, deterministic regression (`regress`) and flow sampling (`generate`, `flow_noise`) of the V1 model; base class of the final network. | pkgs: torch |
-| `src/learning/product_flow.py` | 108 | Earlier cross-product flow `ProductFlow` with conditioning and `prior_noise`; imported for helpers by the base U-Net and legacy scripts. | pkgs: torch |
+| `src/learning/reliable_correctable_flow.py` | 206 | SoftParent-CFM core: observation-only anchor and source-aware scale with spacing-dependent floor (`soft_anchor`, `reliable_scale`, `condition`), 11-channel `CorrectableScaleUNet`, `training_pair`, Euler `soft_step`, cascade sampler `correctable_sample`. | Device-agnostic (bf16 autocast only when on CUDA).; pkgs: torch |
+| `src/learning/scale_progressive_flow.py` | 305 | Base network `ScaleTerrainUNet` (residual U-Net with time + log-spacing embedding), dyadic level helpers (`masked_level`, `dyadic_levels`), hard-parent projection operators (`project_parent`, `tangent`, `project_area`) and the earlier hard-parent cascade sampler `progressive_sample`. | pkgs: torch |
+| `src/learning/gebco_unet_flow.py` | 105 | Residual U-Net `TerrainUNet` with bottleneck attention, input preparation, deterministic regression (`regress`) and flow sampling (`generate`, `flow_noise`) of the V1 model; base class of the final network. | pkgs: torch |
+| `src/learning/product_flow.py` | 133 | Earlier cross-product flow `ProductFlow` with conditioning and `prior_noise`; imported for helpers by the base U-Net and legacy scripts. | pkgs: torch |
 | `src/learning/mapzen_jit.py` | 77 | Earlier JiT-B/16 transfer endpoint (`ConditionalJiT`, `TransitionCritic`). Import-time dependency of the release only: the paper pipeline never instantiates it. | VENDOR: `vendor/jit_pinned` (imported lazily inside `ConditionalJiT.__init__`) plus checkpoint `data/raw/jit_b16/checkpoint-last.pth`.; pkgs: model_jit, torch |
 
 ## src/data_module — used by the pipeline and its tests (8 files)
@@ -140,10 +152,10 @@ Six earlier Mapzen/JiT-era files were scheduled for removal but are statically i
 | `run/temporal_matched_regression_eval.py` | 222 | Re-evaluates the fixed seed-1127 matched regression on the archived GEBCO 2014 cases (actions `evaluate`, `report`). | Asserts exactly one visible GPU; hard-codes `cuda`.; pkgs: numpy, torch |
 | `run/v231_seed_final_eval.py` | 78 | Fixed-endpoint replay for the CFM seed arms and the matched regression (K = 1) with separate-seed calibration. | Hard-codes `cuda`.; pkgs: numpy, torch |
 | `run/v231_matched_regression_n3_eval.py` | 78 | Same replay for the matched-regression seeds 2127 and 3127. | Hard-codes `cuda`.; pkgs: numpy, torch |
-| `run/evaluate_largest_patch.py` | 162 | Largest eight-connected steep patch and steep fraction of the archived GEBCO eightfold draws for five estimators at 5, 10 and 15 degrees; writes a tidy CSV and self-checks the steep-area MAE at 5 degrees. | CPU. Reads `outputs/tgrs_benchmark_p0_v1/old_test`, `outputs/tgrs_seed_repro_v1/matched_regression/old_test` and `outputs/tgrs_fair_sr3_ddpm_v1/old_test`; pkgs: numpy, scipy |
+| `run/evaluate_largest_patch.py` | 181 | Cellwise Brier score, largest eight-connected steep patch and steep fraction of the archived GEBCO eightfold draws for five estimators at 5, 10 and 15 degrees; writes a tidy CSV and self-checks the steep-area MAE at 5 degrees. | CPU. Reads `outputs/tgrs_benchmark_p0_v1/old_test`, `outputs/tgrs_seed_repro_v1/matched_regression/old_test` and `outputs/tgrs_fair_sr3_ddpm_v1/old_test`; pkgs: numpy, scipy |
 | `run/launch_paper_ablation.sh` | 19 | Runs `paper_ablation_gpu.py` on two GPUs. | ENV: exports `PYTHONPATH=src:run`; sets `CUDA_VISIBLE_DEVICES`. Needs `flock`. 2 GPUs. |
 | `run/paper_ablation_gpu.py` | 77 | Frozen-weight interventions on the development groups (hard parent, neutral spacing, …); writes `outputs/tgrs_paper_ablation_v1/gpu/`, the archived inputs of the Euler sweep. | Hard-codes `cuda`.; pkgs: numpy, torch |
-| `run/draft2_supplementary_eval.py` | 192 | Residual-kriging baseline on the historical cases and the Euler-step/draw sweep on 22 development groups (actions `kriging`, `euler`, `report`). | Line 15 `KRIGING_SOURCE` points to `../Paper-Polish/rewrite_audit/derive.py`; that file is shipped as `run/derive.py`, so edit the constant to `Path("run/derive.py")`. `euler` asserts exactly one visible GPU. |
+| `run/draft2_supplementary_eval.py` | 192 | Residual-kriging baseline on the historical cases and the Euler-step/draw sweep on 22 development groups (actions `kriging`, `euler`, `report`). | `KRIGING_SOURCE` uses the bundled `run/derive.py`. `euler` asserts exactly one visible GPU. |
 | `run/derive.py` | 92 | Post-hoc evaluation script of an earlier manuscript round. In this release it is only the source of the residual-kriging function `krige` (lines 17-39), which `draft2_supplementary_eval.py` loads by AST. | Do not run or import it from the release: it executes at import (no `__main__` guard), its top-level paths assume its original location two directories up plus a sibling `VF-Destriping/outputs/` tree, and it would write `rewrite_audit/derived_results.json` and `manuscript/figures/rewrite_evidence.*`. Line 88 holds hard-coded plot values copied from receipts. |
 
 ## run — reports and tables (13 files)
@@ -194,7 +206,7 @@ Six earlier Mapzen/JiT-era files were scheduled for removal but are statically i
 | `run/prepare_mapzen_transfer.py` | 112 | Builds Heightmapper-source ocean crops; provides `ROOT`, `CACHE`. | NETWORK: Amazon terrain tiles (`s3.amazonaws.com/elevation-tiles-prod`).; pkgs: numpy, rasterio, requests |
 | `run/generate_product_gallery.py` | 113 | Georeferenced output gallery; provides `geo_masks`. | pkgs: matplotlib, numpy, rasterio, torch |
 
-## tests (6 files)
+## Original research tests (6 files)
 
 | Path | Lines | Purpose | Requirements |
 |---|---:|---|---|

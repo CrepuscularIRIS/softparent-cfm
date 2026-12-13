@@ -12,7 +12,7 @@ from temporal_update_eval import CONDS, DATES, O as TEMPORAL, read, save, sha
 
 OUT = Path("outputs/tgrs_draft2_supplementary_v1")
 ABLATION = Path("outputs/tgrs_paper_ablation_v1")
-KRIGING_SOURCE = Path("../Paper-Polish/rewrite_audit/derive.py")
+KRIGING_SOURCE = Path("run/derive.py")
 SETTINGS = [(steps, draws) for steps in (4, 8, 16, 32) for draws in (4, 16)]
 
 

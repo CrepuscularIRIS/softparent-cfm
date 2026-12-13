@@ -1,7 +1,35 @@
-# Tool configuration only: scripts + library layout (src/data_module), not a distribution.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "softparent-cfm"
+version = "0.2.0"
+description = "Probabilistic bathymetry updates from sparse soundings and coarse grids"
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.11"
+dependencies = ["torch>=2.6", "numpy>=1.26", "safetensors>=0.5"]
+
+[project.urls]
+Repository = "https://github.com/CrepuscularIRIS/softparent-cfm"
+
+[project.optional-dependencies]
+research = ["cairosvg", "scipy>=1.12", "pandas>=2.2", "matplotlib", "rasterio", "affine", "pyproj", "beautifulsoup4", "requests"]
+test = ["pytest>=8", "scipy>=1.12", "rasterio", "matplotlib", "requests"]
+
+[project.scripts]
+softparent = "softparent_cfm.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["softparent_cfm", "learning"]
+
+[tool.setuptools.package-data]
+softparent_cfm = ["checkpoints.json"]
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py311"
 src = ["src", "tests", "run"]
 extend-exclude = ["data", "outputs"]
 

@@ -1,6 +1,6 @@
-"""Largest connected steep-slope patch on the GEBCO eightfold fusion groups.
+"""Slope area, cellwise Brier score and largest steep patch on the GEBCO eightfold fusion groups.
 
-Zero-training evaluation on archived draws. It produces the Patch column of the slope-exceedance
+Zero-training evaluation on archived draws. It produces all columns of the slope-exceedance
 table and checks itself against that table's steep-area column, which confirms slope and mask
 conventions.
 
@@ -8,6 +8,7 @@ Run from the release root after the benchmark, matched-regression and SR3-DDPM e
 
     python run/evaluate_largest_patch.py --out outputs/tgrs_benchmark_p0_v1/patch_metric.csv
 """
+
 from __future__ import annotations
 
 import argparse
@@ -65,7 +66,8 @@ def largest_patch(x: np.ndarray, valid: np.ndarray) -> np.ndarray:
 def gebco_cases(flow_dir: Path) -> list[Path]:
     """Eightfold fusion cases whose reference is a GEBCO window."""
     cases = [
-        path for path in sorted(flow_dir.glob(CASE_GLOB))
+        path
+        for path in sorted(flow_dir.glob(CASE_GLOB))
         if json.loads(path.with_suffix(".json").read_text())["source"] == GEBCO_SOURCE
     ]
     if len(cases) != N_GROUPS:
@@ -93,6 +95,8 @@ def evaluate(case: Path, matched_dir: Path, sr3_dir: Path) -> list[dict]:
     data = np.load(case)
     estimators = load_estimators(case, matched_dir, sr3_dir)
     valid = binary_erosion(data["quality"] & ~data["mask"], structure=EIGHT_CONNECTED)
+    if not valid.any():
+        raise ValueError(f"{case}: empty eroded evaluation mask")
     dy, dx = float(data["dy"]), float(data["dx"])
     rows = []
     for degrees in SLOPE_DEGREES:
@@ -101,22 +105,26 @@ def evaluate(case: Path, matched_dir: Path, sr3_dir: Path) -> list[dict]:
         ref_area = steep_fraction(reference, valid)[0]
         for name, surfaces in estimators.items():
             steep_mask = steep(surfaces, dy, dx, degrees)
-            rows.append({
-                "case": case.stem,
-                "degrees": degrees,
-                "method": name,
-                "ref_patch": ref_patch,
-                "ref_area": ref_area,
-                "patch_error": largest_patch(steep_mask, valid).mean() - ref_patch,
-                "area_error": steep_fraction(steep_mask, valid).mean() - ref_area,
-            })
+            rows.append(
+                {
+                    "case": case.stem,
+                    "degrees": degrees,
+                    "method": name,
+                    "ref_patch": ref_patch,
+                    "ref_area": ref_area,
+                    "brier": np.square(steep_mask[:, valid].mean(0) - reference[0, valid]).mean(),
+                    "patch_error": largest_patch(steep_mask, valid).mean() - ref_patch,
+                    "area_error": steep_fraction(steep_mask, valid).mean() - ref_area,
+                }
+            )
     return rows
 
 
 def mean_abs_error(rows: list[dict], key: str, degrees: float, method: str) -> float:
     """MAE of one statistic for one estimator at one slope threshold."""
-    errors = [abs(row[key]) for row in rows
-              if row["degrees"] == degrees and row["method"] == method]
+    errors = [
+        abs(row[key]) for row in rows if row["degrees"] == degrees and row["method"] == method
+    ]
     if len(errors) != N_GROUPS:
         raise ValueError(
             f"expected {N_GROUPS} rows for {method} at {degrees} degrees, found {len(errors)}"
@@ -134,9 +142,20 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-    rows = [row for case in gebco_cases(args.flow_dir)
-            for row in evaluate(case, args.matched_dir, args.sr3_dir)]
+    rows = [
+        row
+        for case in gebco_cases(args.flow_dir)
+        for row in evaluate(case, args.matched_dir, args.sr3_dir)
+    ]
     for degrees in SLOPE_DEGREES:
+        logger.info(
+            "%2.0f deg  Brier: %s",
+            degrees,
+            ", ".join(
+                f"{method}={mean_abs_error(rows, 'brier', degrees, method):.4f}"
+                for method in TABLE_AREA_MAE_5DEG
+            ),
+        )
         for key, statistic in (("patch_error", "patch"), ("area_error", "area ")):
             values = ", ".join(
                 f"{method}={mean_abs_error(rows, key, degrees, method):.2f}"
