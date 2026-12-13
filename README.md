@@ -1,7 +1,8 @@
-# SoftParent-CFM: code release
+# SoftParent-CFM: code and trained weights
 
-Code for *Probabilistic Bathymetric Fusion Under Nonuniform Survey Coverage and Coarse-Product Mismatch*.
-`TODO:` add the final title, DOI and author list at acceptance.
+Code and trained weights for *Probabilistic Bathymetric Fusion Under Nonuniform Survey Coverage and
+Coarse-Product Mismatch*. The manuscript is in preparation; its citation and author list will be added on
+publication.
 
 ## What the method is
 
@@ -21,7 +22,7 @@ The model is `src/learning/reliable_correctable_flow.py` (`CorrectableScaleUNet`
 pyproject.toml     tool configuration only (ruff, pytest); declares no dependencies
 src/learning/      model code (6 files)
 src/data_module/   GEBCO/ETOPO5 and survey-grid helpers used by the pipeline (8 files)
-run/               training, control, evaluation, report and data-acquisition scripts (86 Python)
+run/               training, control, evaluation, report and data-acquisition scripts (87 Python)
                    and launchers (16 shell)
 tests/             6 test modules
 scripts/            place_weights.sh: puts downloaded checkpoints where the scripts expect them
@@ -37,7 +38,7 @@ WEIGHTS.md          trained checkpoints: model, endpoint, expected path, SHA-256
 | Matched controls | `launch_v231_matched_regression*.sh` → `train_v231_matched_regression*.py`, `matched_regression_modes.py`; `launch_sr3_ddpm_*.sh` → `train_sr3_ddpm_matched.py`, `sr3_ddpm_modes.py`, `sr3_ddpm_final_eval.py`; CFM seed replicates: `launch_v231_seeds.sh`, `launch_v231_seed_eval.sh` → `train_v231_seed.py` |
 | Mechanism ablation arms | `launch_p0_queue.sh` → `train_paper_p0.py`, `p0_modes.py` (`direct`, `hard`, `no_floor`); `launch_paper_a2.sh` → `train_paper_a2_no_spacing.py`; seed re-runs through `launch_v231_paired_seeds*.sh` → `train_v231_paired_seed.py` |
 | Data acquisition and locks | NOAA catalogue and grids (`audit_v23_noaa_catalog.py`, `catalog_v23_noaa_grids.py`, `prepare_v23_noaa_surveys.py`, `audit_v23_noaa_bank.py`, `finalize_v23_data_gate.py`), GEBCO banks (`scan_tgrs_v2_fresh_tid.py`, `freeze_tgrs_v2_data_roles.py`, `prepare_v21_outer_context.py`, `prepare_v23_fresh_gebco.py`, `prepare_v23_exact_fresh_gebco.py`), five-cruise benchmark (`benchmark_source_scan.py`, `benchmark_acquire.py`, `benchmark_masks.py`), external surveys (`download_external_survey_v1.py`, `prepare_external_survey_v1.py`, `check_external_survey_v1.py`, `fetch_external_gebco_coarse.py`, `final_v231_prepare.py`, `final_v231_external_addendum.py`), earlier training surveys (`prepare_tgrs_v2_training_surveys.py`) |
-| Evaluation | `final_v231_eval.py`, `final_v231_sr.py`, `benchmark_eval.py`, `benchmark_calibrate.py`, `temporal_update_eval.py`, `temporal_matched_regression_eval.py`, `v231_*_eval.py`, `paper_ablation_gpu.py`, `draft2_supplementary_eval.py` (kriging source: `derive.py`) |
+| Evaluation | `final_v231_eval.py`, `final_v231_sr.py`, `benchmark_eval.py`, `benchmark_calibrate.py`, `temporal_update_eval.py`, `temporal_matched_regression_eval.py`, `v231_*_eval.py`, `paper_ablation_gpu.py`, `draft2_supplementary_eval.py` (kriging source: `derive.py`), `evaluate_largest_patch.py` |
 | Reports and tables | `v231_*_report.py`, `benchmark_report.py`, `sr3_ddpm_report.py`, `paper_ablation_report.py`, `paper_ablation_gpu_report.py`, `final_v231_figures.py`, `final_v231_tables.py` |
 | Shared helpers | earlier-version scripts that the files above import for functions or constants; they are needed at import time and are not entry points of the paper. This includes six Mapzen/JiT-era files that cannot be removed without editing imports (see `MANIFEST.md`) |
 
@@ -97,6 +98,7 @@ python run/temporal_matched_regression_eval.py report
 python run/draft2_supplementary_eval.py kriging
 python run/draft2_supplementary_eval.py euler --rank 0 & python run/draft2_supplementary_eval.py euler --rank 1
 python run/draft2_supplementary_eval.py report
+python run/evaluate_largest_patch.py             # largest connected steep patch (Patch column of the slope table)
 bash run/launch_paper_ablation_reports.sh  # paper_ablation_report.py, paper_ablation_gpu_report.py
 python run/sr3_ddpm_report.py
 python run/final_v231_figures.py && python run/final_v231_tables.py
@@ -121,15 +123,17 @@ the others from fixed local paths (see "Path configuration").
 
 | Dataset | Role in the paper | Public location (as used in the code or cited in the manuscript) | License |
 |---|---|---|---|
-| GEBCO 2026 Grid and its Type Identifier (TID) grid | reference windows for training, development, calibration and test; screening for multibeam coverage | DOI `10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa` (code: `src/data_module/gebco2026_pilot.py`, manuscript ref. `gebco`). The code reads the elevation grid from a cloud-optimized copy at `https://data.source.coop/ausantarctic/gebco/GEBCO_2026.tif` and the TID GeoTIFFs from `https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2026/type_identifier_grid/` | TODO: state the GEBCO terms of use |
-| GEBCO_2014 Grid, version 20150318 (30 arc-second) | historical background that predates the evaluation surveys | `https://www.gebco.net/data-products/gridded-bathymetry-data` and `https://www.gebco.net/data-products/historical-data-sets` (manuscript ref. `gebco2014`); the code reads it through CEDA THREDDS/OPeNDAP: `https://dap.ceda.ac.uk/thredds/dodsC/bodc/gebco/global/gebco_2014/30_second_grid/GEBCO_2014_2D.nc` (`run/temporal_update_eval.py`) | TODO: state the GEBCO terms of use |
-| ETOPO5, 5-minute gridded elevation | coarse background for the GEBCO references | Manuscript ref. `etopo`: NOAA National Geophysical Data Center, *ETOPO5 5-minute gridded elevation data*, `https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc.mgg.dem%3A3141`. The code reads a local file `data/raw/etopo5_global/ETOPO5.DAT` (big-endian int16, 2160 x 4320). `TODO:` give the direct download URL; no download script is in the release | TODO |
-| NOAA NCEI Multibeam Bathymetry Database (per-cruise gridded products) | native survey references (three-cruise set, five-cruise benchmark) and training surveys | Manuscript ref. `noaa`: `https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc%3AG01034`; the code queries the NCEI ArcGIS catalogue (`run/audit_v23_noaa_catalog.py`, `run/benchmark_source_scan.py`) and downloads cruise products from `https://data.ngdc.noaa.gov/platforms/ocean/ships/<ship>/<cruise>/multibeam/data/version<N>/...`. Cruise IDs are listed in the manuscript's `tab:cruises` | TODO |
-| MGDS (Marine Geosciences Data System) survey products | surveys of an earlier evaluation round and two training surveys | DOIs recorded in the code: `10.60521/333032`, `10.60521/333048`, `10.60521/333116` (`run/download_external_survey_v1.py`) and `10.60521/332728`, `10.60521/332385` (`run/prepare_tgrs_v2_training_surveys.py`); downloaded through `https://api.marine-geo.org/services/download/download_accept.php` | `CC BY 4.0` is recorded by `run/download_external_survey_v1.py` (line 38); `TODO:` confirm |
+| GEBCO 2026 Grid and its Type Identifier (TID) grid | reference windows for training, development, calibration and test; screening for multibeam coverage | DOI `10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa` (code: `src/data_module/gebco2026_pilot.py`, manuscript ref. `gebco`). The code reads the elevation grid from a cloud-optimized copy at `https://data.source.coop/ausantarctic/gebco/GEBCO_2026.tif` and the TID GeoTIFFs from `https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2026/type_identifier_grid/` | Public domain, free of charge; the source must be acknowledged; not for navigation ([terms of use](https://www.gebco.net/data-products/gridded-bathymetry/terms-of-use)) |
+| GEBCO_2014 Grid, version 20150318 (30 arc-second) | historical background that predates the evaluation surveys | `https://www.gebco.net/data-products/gridded-bathymetry-data` and `https://www.gebco.net/data-products/historical-data-sets` (manuscript ref. `gebco2014`); the code reads it through CEDA THREDDS/OPeNDAP: `https://dap.ceda.ac.uk/thredds/dodsC/bodc/gebco/global/gebco_2014/30_second_grid/GEBCO_2014_2D.nc` (`run/temporal_update_eval.py`) | Public domain, free of charge; the source must be acknowledged; not for navigation ([terms of use](https://www.gebco.net/data-products/gridded-bathymetry/terms-of-use)) |
+| ETOPO5, 5-minute gridded elevation | coarse background for the GEBCO references | Manuscript ref. `etopo`: NOAA National Geophysical Data Center, *ETOPO5 5-minute gridded elevation data*, `https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc.mgg.dem%3A3141`. The code reads a local file `data/raw/etopo5_global/ETOPO5.DAT` (big-endian int16, 2160 x 4320). The former `ngdc.noaa.gov/mgg/global/relief/ETOPO5/` directory now redirects to the product page `https://www.ncei.noaa.gov/products/etopo-global-relief-model`; no download script is in the release | see the NOAA NCEI row |
+| NOAA NCEI Multibeam Bathymetry Database (per-cruise gridded products) | native survey references (three-cruise set, five-cruise benchmark) and training surveys | Manuscript ref. `noaa`: `https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc%3AG01034`; the code queries the NCEI ArcGIS catalogue (`run/audit_v23_noaa_catalog.py`, `run/benchmark_source_scan.py`) and downloads cruise products from `https://data.ngdc.noaa.gov/platforms/ocean/ships/<ship>/<cruise>/multibeam/data/version<N>/...`. Cruise IDs are listed in the manuscript's `tab:cruises` | No general statement on the provider's pages; check the use constraints in the metadata record linked in the previous column |
+| MGDS (Marine Geosciences Data System) survey products | surveys of an earlier evaluation round and two training surveys | DOIs recorded in the code: `10.60521/333032`, `10.60521/333048`, `10.60521/333116` (`run/download_external_survey_v1.py`) and `10.60521/332728`, `10.60521/332385` (`run/prepare_tgrs_v2_training_surveys.py`); downloaded through `https://api.marine-geo.org/services/download/download_accept.php` | `CC BY 4.0` as recorded by `run/download_external_survey_v1.py` (line 38); not independently checked |
 
 Cruises named in the staged code: EX2309, PD19TT02, PD20JT01, PD19ST02, PD20YT01, PD18PR03, PD18PR01
 (`final_v231_prepare.py` and the strict addendum), PD19MH02, PD19T201, AG_MCMI_22_02 for the retrospective update
-(`temporal_update_eval.py`), and NA179, NA180, AT50-38 from MGDS.
+(`temporal_update_eval.py`), and NA179, NA180, AT50-38 from MGDS. The manuscript's 15-window retrospective
+update adds PD19TT02, PD20JT01 and PD18PR03 to the historical cases; those runs were done in the manuscript
+workspace and are not in the release.
 
 One retained legacy helper (`run/prepare_mapzen_transfer.py`, imported only for two path constants) references Mapzen
 terrain tiles. It is not used by the paper's pipeline.
@@ -145,8 +149,8 @@ release; "TODO" means the mapping could not be established from the staged code.
 | Table `tab:channels` | condition channels | `src/learning/reliable_correctable_flow.py::condition` (10 condition channels; with the evolving residual the network stem has 11 inputs) | verified in code |
 | Fig. `fig:teaser`, `fig:method`, `fig:map` | teaser, schematic, study map | no drawing script in the release; teaser prediction arrays come from `benchmark_eval.py` (`miss40_real` case) | TODO |
 | Table `tab:cruises` | external reference grids | three-cruise windows: `final_v231_prepare.py`, `final_v231_external_addendum.py`; five-cruise benchmark: `benchmark_source_scan.py`, `benchmark_acquire.py` | scripts included; `BENCHMARK_LOCK.json` and `EXTERNAL_STRICT_CASES.json` are assembled after visual quality control and have no generating script |
-| Table `tab:external` | fusion RMSE with registered grids | `final_v231_eval.py` (GEBCO/ETOPO5, three-cruise set); `benchmark_eval.py` and `benchmark_report.py` (five-cruise rows); `temporal_update_eval.py` (GEBCO 2014 rows); kriging column: `draft2_supplementary_eval.py kriging`; SR3-DDPM column: `sr3_ddpm_final_eval.py` and `sr3_ddpm_report.py`; matched-regression column: `v231_seed_final_eval.py`, `v231_matched_regression_n3_eval.py`, `temporal_matched_regression_eval.py` with their reports | verified for the Diff. fusion, SoftParent-CFM and SR3-DDPM columns (`tgrs_v231_final/SUMMARY.json`, `BENCH_TEST_SUMMARY.json`, `FAIRNESS_SUMMARY.json`) and for the GEBCO 2014 kriging rows (`KRIGING_SUMMARY.csv`); matched-regression column likely |
-| Table `tab:paired` | GEBCO 2026 versus GEBCO 2014, depth and area | `temporal_update_eval.py`, `temporal_matched_regression_eval.py` (GEBCO 2014 columns); `benchmark_eval.py`, `benchmark_report.py` and the matched-regression replays (GEBCO 2026 columns) | verified (pooled GEBCO 2014 values in `matched_regression_seed1127/SUMMARY.json`) |
+| Table `tab:external` | fusion RMSE with registered grids | `final_v231_eval.py` (GEBCO/ETOPO5, three-cruise set); `benchmark_eval.py` and `benchmark_report.py` (five-cruise rows); `temporal_update_eval.py` (GEBCO 2014 rows); kriging column: `draft2_supplementary_eval.py kriging`; SR3-DDPM column: `sr3_ddpm_final_eval.py` and `sr3_ddpm_report.py`; matched-regression column: `v231_seed_final_eval.py`, `v231_matched_regression_n3_eval.py`, `temporal_matched_regression_eval.py` with their reports | verified for the Diff. fusion, SoftParent-CFM and SR3-DDPM columns (`tgrs_v231_final/SUMMARY.json`, `BENCH_TEST_SUMMARY.json`, `FAIRNESS_SUMMARY.json`) and for the GEBCO 2014 kriging rows (`KRIGING_SUMMARY.csv`); matched-regression column likely; the 15-window historical rows of the current manuscript: not in the release |
+| Table `tab:paired` | GEBCO 2026 versus GEBCO 2014, depth and area | `temporal_update_eval.py`, `temporal_matched_regression_eval.py` (GEBCO 2014 columns); `benchmark_eval.py`, `benchmark_report.py` and the matched-regression replays (GEBCO 2026 columns) | verified (pooled GEBCO 2014 values in `matched_regression_seed1127/SUMMARY.json`); the six added windows and the after-omission columns: manuscript workspace, not in the release |
 | Table `tab:controlled` | single-source SR and VF RMSE | `final_v231_sr.py` (SR), `final_v231_eval.py` (VF), `benchmark_eval.py` (five-cruise junction VF); aggregation in `benchmark_report.py` (`OLD_TEST_SUMMARY.json`), `v231_matched_regression_report.py`, `sr3_ddpm_report.py` | verified for the SoftParent-CFM, matched-regression and SR3-DDPM rows; SwinIR and Diff-DEM rows likely |
 | Fig. `fig:external`, `fig:failures` | Mona Channel; Japan Trench and FK008-T | predictions from `final_v231_eval.py --extra` and `benchmark_eval.py`; `benchmark_report.py` draws the benchmark case galleries; final drawing scripts not included | TODO |
 | Fig. `fig:scaleablation` | dyadic error bands for matched Direct, Hard-Parent and SoftParent-CFM | band decomposition: `paper_ablation_report.py::band_energy`; the paper's matched-arm values come from `rewrite_audit/matched_scale.py` in the manuscript workspace, which is not in the release | TODO |
@@ -156,11 +160,11 @@ release; "TODO" means the mapping could not be established from the staged code.
 | Table `tab:replication` | three paired seeds | `v231_matched_regression_n3_report.py` | verified (`N3_SUMMARY.json`) |
 | Table `tab:terrain` | depth and terrain attributes, 15 GEBCO groups | `final_v231_eval.py`, `benchmark_report.py`, `v231_seed_report.py`, `v231_matched_regression_report.py::functional`, `sr3_ddpm_report.py` | likely |
 | Fig. `fig:evidence` | A: steep-area errors; B: calibrated intervals; C: error and width versus distance to soundings | C: `paper_ablation_report.py::f` (distance bins, per-window Spearman correlation); B: calibrated coverage and width from `benchmark_report.py` and `sr3_ddpm_report.py`; A: `v231_matched_regression_report.py::functional`, `v231_matched_regression_n3_report.py` | C verified (`F2_F3_distance_transfer.json`); A and B likely; drawing scripts not included |
-| Table `tab:slopes` | slope exceedance at 5, 10, 15 degrees | steep fraction at 5 degrees: `v231_matched_regression_report.py::functional`; the 10 and 15 degree thresholds and the Brier score are not computed by any staged script | TODO |
-| Table `tab:coverage` | interval coverage and width | `final_v231_eval.py` with `CALIBRATION.json`; `benchmark_calibrate.py` and `benchmark_report.py` (five-cruise rows); `temporal_update_eval.py` (GEBCO 2014 rows) | likely |
+| Table `tab:slopes` | slope exceedance at 5, 10, 15 degrees; largest connected steep patch | Patch column: `run/evaluate_largest_patch.py` (reads the archived draws of `benchmark_eval.py`, the matched-regression and the SR3-DDPM evaluations); steep fraction and Brier score: computed in the manuscript workspace, not in the release | Patch column: script included; others TODO |
+| Table `tab:intervalcheck` | interval sensitivity on the historical windows | not in the release | TODO |
+| Fig. `fig:rates` | retrospective update by missing rate | drawing script not in the release | TODO |
+| Table `tab:coverage` | interval coverage and width | `final_v231_eval.py` with `CALIBRATION.json`; `benchmark_calibrate.py` and `benchmark_report.py` (five-cruise rows); `temporal_update_eval.py` (GEBCO 2014 rows) | likely; the 15-window historical rows come from the manuscript workspace and are not in the release |
 | Methodology, sentence on auxiliary penalties | normal, gradient, distance-decayed and spectral penalties | `paper_ablation_report.py::historical` (`A3_A4_C4_historical.json`), which summarises earlier experiments whose training scripts are not included | partial (three of the quoted values found in the receipt) |
-| "Sampling budget" paragraph | Euler steps 4 to 32 | amplitude ratio: `paper_ablation_gpu.py` and `paper_ablation_gpu_report.py` (`E1_steps.json`); steep-area error and RMSE: `draft2_supplementary_eval.py euler` (`EULER_SUMMARY.csv`) | verified |
-| Timing sentence | 4.5 s (flow) against 104 s (Diff-DEM) per VF window | `sr3_ddpm_final_eval.py --role timing`, `benchmark_eval.py --role timing` | verified (`MATCHED_TIMING.json`) |
 
 ## Path configuration
 
@@ -232,10 +236,12 @@ bash scripts/place_weights.sh weights
   its completion markers), `manuscript_polish_figures.py`, `final_v231_{audit,actual_figures,compact_figure}.py`, the
   `delivery_*` scripts, and `rewrite_audit/matched_scale.py` (numbers of Fig. `fig:scaleablation`).
 - The land-prototype data module (SRTM, ArcticDEM and Mapzen tile pipeline) with its tests.
+- The analysis scripts of the 15-window retrospective-update extension and of the interval-sensitivity table,
+  and all figure-drawing scripts (see the mapping table).
 
 ## Citation
 
-`TODO:` add the bibliographic entry of the paper.
+The manuscript is in preparation; the bibliographic entry will be added on publication.
 
 ## License
 

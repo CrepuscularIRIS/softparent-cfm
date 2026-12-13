@@ -1,7 +1,7 @@
 # Trained weights
 
 The weights are distributed as release assets of this repository (tag `v0.1.0`), not as git content.
-Download them with a GitHub login that can see the repository:
+Download them from the Releases page of this repository (no login needed):
 
 ```bash
 gh release download v0.1.0 --repo CrepuscularIRIS/softparent-cfm --dir weights

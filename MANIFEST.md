@@ -1,6 +1,6 @@
 # MANIFEST — SoftParent-CFM code release
 
-Revised 2026-12-13 from the authors' development repository. Every code file is a byte-identical copy (SHA-256 verified against the source); nothing was edited except one line: `run/launch_v231.sh` line 3 now `cd`s to the release root instead of an absolute path on the authors' machine. `run/derive.py` is a byte-identical copy of a first-party script from the manuscript workspace.
+Revised 2026-12-13 from the authors' development repository. Every code file is a byte-identical copy (SHA-256 verified against the source); nothing was edited except one line: `run/launch_v231.sh` line 3 now `cd`s to the release root instead of an absolute path on the authors' machine. `run/derive.py` is a byte-identical copy of a first-party script from the manuscript workspace. `run/evaluate_largest_patch.py` is the one file written for this release rather than copied.
 
 ## How to read this table
 
@@ -125,7 +125,7 @@ Six earlier Mapzen/JiT-era files were scheduled for removal but are statically i
 | `run/final_v231_external_addendum.py` | 26 | Additional geographic isolation check for two further cruises; writes `EXTERNAL_GEOGRAPHIC_ADDENDUM_LOCK.json` and `external_addendum_candidates.json`. The final `EXTERNAL_STRICT_CASES.json` is assembled after quality control and has no generating script. | NETWORK: downloads NOAA NCEI grids (through `final_v231_prepare.ext_source`).; pkgs: matplotlib, numpy, scipy |
 | `run/fetch_external_gebco_coarse.py` | 55 | Fetches the registered GEBCO 2026 coarse source for the strict external cases (`data/external_survey_v1/gebco_coarse/manifest.json`). | NETWORK: reads the GEBCO 2026 COG over HTTP. Needs the `pyproj` package.; pkgs: numpy, pyproj, rasterio |
 
-## run — evaluation (15 files)
+## run — evaluation (16 files)
 
 | Path | Lines | Purpose | Requirements |
 |---|---:|---|---|
@@ -140,6 +140,7 @@ Six earlier Mapzen/JiT-era files were scheduled for removal but are statically i
 | `run/temporal_matched_regression_eval.py` | 222 | Re-evaluates the fixed seed-1127 matched regression on the archived GEBCO 2014 cases (actions `evaluate`, `report`). | Asserts exactly one visible GPU; hard-codes `cuda`.; pkgs: numpy, torch |
 | `run/v231_seed_final_eval.py` | 78 | Fixed-endpoint replay for the CFM seed arms and the matched regression (K = 1) with separate-seed calibration. | Hard-codes `cuda`.; pkgs: numpy, torch |
 | `run/v231_matched_regression_n3_eval.py` | 78 | Same replay for the matched-regression seeds 2127 and 3127. | Hard-codes `cuda`.; pkgs: numpy, torch |
+| `run/evaluate_largest_patch.py` | 162 | Largest eight-connected steep patch and steep fraction of the archived GEBCO eightfold draws for five estimators at 5, 10 and 15 degrees; writes a tidy CSV and self-checks the steep-area MAE at 5 degrees. | CPU. Reads `outputs/tgrs_benchmark_p0_v1/old_test`, `outputs/tgrs_seed_repro_v1/matched_regression/old_test` and `outputs/tgrs_fair_sr3_ddpm_v1/old_test`; pkgs: numpy, scipy |
 | `run/launch_paper_ablation.sh` | 19 | Runs `paper_ablation_gpu.py` on two GPUs. | ENV: exports `PYTHONPATH=src:run`; sets `CUDA_VISIBLE_DEVICES`. Needs `flock`. 2 GPUs. |
 | `run/paper_ablation_gpu.py` | 77 | Frozen-weight interventions on the development groups (hard parent, neutral spacing, …); writes `outputs/tgrs_paper_ablation_v1/gpu/`, the archived inputs of the Euler sweep. | Hard-codes `cuda`.; pkgs: numpy, torch |
 | `run/draft2_supplementary_eval.py` | 192 | Residual-kriging baseline on the historical cases and the Euler-step/draw sweep on 22 development groups (actions `kriging`, `euler`, `report`). | Line 15 `KRIGING_SOURCE` points to `../Paper-Polish/rewrite_audit/derive.py`; that file is shipped as `run/derive.py`, so edit the constant to `Path("run/derive.py")`. `euler` asserts exactly one visible GPU. |
@@ -204,4 +205,4 @@ Six earlier Mapzen/JiT-era files were scheduled for removal but are statically i
 | `tests/test_product_flow_contract.py` | 58 | Regression checks of observation visibility, native registration and terrain diagnostics. | tests only.; pkgs: numpy, torch |
 | `tests/test_scale_progressive_flow.py` | 32 | Unit tests of the scale-progressive flow (exact coarse averages on complete hierarchies). | tests only.; pkgs: torch |
 
-**Totals:** 121 code files (104 Python, 16 shell, 1 `pyproject.toml`), 10,564 lines, plus this `MANIFEST.md` and `README.md`.
+**Totals:** 122 code files (105 Python, 16 shell, 1 `pyproject.toml`), 10,726 lines, plus this `MANIFEST.md` and `README.md`.
