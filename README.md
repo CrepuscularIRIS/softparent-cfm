@@ -223,5 +223,7 @@ Nothing is configurable through one settings file. To run the code, do the follo
 
 ## License
 
-`TODO:` choose and state the license of this code. Third-party methods compared in the paper (SwinIR, Diff-DEM, JiT,
-LPIPS) keep their own licenses and are not redistributed here.
+The code and the trained weights released with it are published under the [MIT License](LICENSE); Copyright (c) 2026
+CrepuscularIRIS. Third-party methods compared in the paper (SwinIR, Diff-DEM, JiT, LPIPS) keep their own licenses;
+their source code is not redistributed here. The SwinIR baseline weights in the release were trained by the authors
+on GEBCO data with the Apache-2.0 SwinIR implementation.
